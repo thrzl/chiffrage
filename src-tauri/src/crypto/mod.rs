@@ -3,7 +3,6 @@
 pub mod commands;
 use age::Decryptor;
 use age::{Identity, Recipient};
-use age_xwing::{HybridIdentity, HybridRecipient};
 pub use commands::*;
 use futures_util::{AsyncReadExt as FuturesReadExt, AsyncWriteExt as FuturesWriteExt};
 use secrecy::SecretString;
@@ -15,7 +14,7 @@ use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 /// an enum representing the x25519, hybrid, and scrypt age recipient types. directly implements `age::Recipient`.
 pub enum WildcardRecipient {
     X25519(age::x25519::Recipient),
-    Hybrid(HybridRecipient),
+    Hybrid(age::pq::Recipient),
     Scrypt(age::scrypt::Recipient),
 }
 
@@ -51,7 +50,7 @@ impl Recipient for WildcardRecipient {
 /// an enum representing the x25519, hybrid, and scrypt age identity types. directly implements `age::Identity`.
 pub enum WildcardIdentity {
     X25519(age::x25519::Identity),
-    Hybrid(HybridIdentity),
+    Hybrid(age::pq::Identity),
     Scrypt(age::scrypt::Identity),
 }
 
@@ -151,17 +150,9 @@ pub async fn decrypt_armored_text(
     ))
     .await
     .map_err(|e| e.to_string())?;
-    let mut reader = match identity {
-        WildcardIdentity::Hybrid(hybrid_identity) => decryptor.decrypt_async(
-            vec![
-                identity as _,
-                &WildcardIdentity::X25519(hybrid_identity.to_x25519()) as _,
-            ]
-            .into_iter(),
-        ),
-        _ => decryptor.decrypt_async(std::iter::once(identity as _)),
-    }
-    .map_err(|e| e.to_string())?;
+    let mut reader = decryptor
+        .decrypt_async(std::iter::once(identity as _))
+        .map_err(|e| e.to_string())?;
     let mut decrypted = vec![];
     reader
         .read_to_end(&mut decrypted)
@@ -231,16 +222,7 @@ where
     let mut file_writer = BufWriter::new(output);
 
     let mut decrypted_reader = {
-        let result = match identity {
-            WildcardIdentity::Hybrid(hybrid_identity) => decryptor.decrypt_async(
-                vec![
-                    identity as _,
-                    &WildcardIdentity::X25519(hybrid_identity.to_x25519()) as _,
-                ]
-                .into_iter(),
-            ),
-            _ => decryptor.decrypt_async(std::iter::once(identity as _)),
-        };
+        let result = decryptor.decrypt_async(std::iter::once(identity as _));
         if let Ok(decryptor_reader) = result {
             decryptor_reader
         } else {

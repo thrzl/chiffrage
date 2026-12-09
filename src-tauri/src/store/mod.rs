@@ -23,7 +23,6 @@ use std::collections::BTreeMap;
 use std::{fs, path::PathBuf, str::FromStr, time::SystemTime};
 
 use crate::crypto::WildcardIdentity;
-use age_xwing::HybridIdentity;
 
 #[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
 pub enum KeyType {
@@ -197,7 +196,7 @@ impl Vault {
 
     /// generate an mlkem768x25519 identity
     pub fn generate_keypair(&self, name: String) -> Result<KeyMetadata, String> {
-        let identity = HybridIdentity::generate();
+        let identity = age::pq::Identity::generate();
         let keypair = KeyPair {
             public: identity.to_public().to_string(),
             private: Some(Vault::encrypt_secret(

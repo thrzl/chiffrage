@@ -81,24 +81,19 @@
                         <AccordionContent
                             ><Item.Root
                                 variant="outline"
-                                class="bg-secondary mb-2 p-4"
+                                class="bg-destructive/10 mb-2 p-4"
                             >
                                 <Item.Content class="text-left">
                                     <Item.Title
-                                        >use standard x25519 identity?</Item.Title
+                                        >use legacy x25519 identity?</Item.Title
                                     >
                                     <Item.Description>
-                                        not at all recommended. x-wing
-                                        identities (the quantum-secure default)
-                                        are usable as x25519.
+                                        extremely discouraged. x25519 keys are depreciated and could become decryptable in the near future.
                                     </Item.Description>
                                 </Item.Content>
                                 <Item.Actions>
                                     <Switch
                                         bind:checked={standardKey}
-                                        style={standardKey
-                                            ? "--primary: lightgreen"
-                                            : ""}
                                     />
                                 </Item.Actions>
                             </Item.Root></AccordionContent

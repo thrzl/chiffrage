@@ -5,7 +5,7 @@
     import { animate } from "motion/mini";
     import type { HTMLAttributes } from "svelte/elements";
 
-    type AlertMsg = { title: string; description?: string } | undefined;
+    type AlertMsg = { title: string; description?: string, variant?: string } | undefined;
     let {
         alert = $bindable(),
         icon: Icon = TriangleAlertIcon,
@@ -38,7 +38,7 @@
 </script>
 
 <div bind:this={alertElement} class="text-left overflow-hidden mb-0 h-0">
-    <Alert.Root {...restProps}>
+    <Alert.Root {...restProps} variant={(alert as AlertMsg)?.variant}>
         <Icon />
         <Alert.Title>{(alert as AlertMsg)?.title}</Alert.Title>
         {#if (alert as AlertMsg)?.description}<Alert.Description>{(alert as AlertMsg)?.description}</Alert.Description>{/if}

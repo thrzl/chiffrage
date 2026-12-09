@@ -2,13 +2,16 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window",
-  "windows": ["*"],
+  "windows": [
+    "*"
+  ],
   "permissions": [
     "core:default",
     "opener:allow-reveal-item-in-dir",
     "core:event:allow-emit",
     "dialog:allow-save",
     "dialog:allow-open",
-    "core:window:allow-show"
+    "core:window:allow-show",
+    "opener:default"
   ]
 }

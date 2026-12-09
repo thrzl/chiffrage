@@ -1,6 +1,6 @@
 use crate::crypto::{self, WildcardIdentity, WildcardRecipient};
 use crate::AppState;
-use age_xwing::{HybridIdentity, HybridRecipient};
+use age::pq;
 use futures_util::future::join_all;
 use rand::seq::IndexedRandom;
 use secrecy::zeroize::Zeroizing;
@@ -99,17 +99,12 @@ pub async fn encrypt_text(
                     .map(|key| vault.get_key(key).unwrap().contents.public.clone())
                     .collect::<Vec<String>>()
             })?;
-            let should_encrypt_pq = key_contents.iter().all(|key| key.starts_with("age1pq"));
             let mut recipients: Vec<WildcardRecipient> = Vec::with_capacity(key_contents.len());
             for key in key_contents {
                 if key.starts_with("age1pq") {
-                    let hybrid_recipient = HybridRecipient::from_string(&key)
+                    let hybrid_recipient = pq::Recipient::from_str(&key)
                         .map_err(|e| format!("invalid key: {}", e.to_string()))?;
-                    let recipient = if should_encrypt_pq {
-                        WildcardRecipient::Hybrid(hybrid_recipient)
-                    } else {
-                        WildcardRecipient::X25519(hybrid_recipient.to_x25519())
-                    };
+                    let recipient = WildcardRecipient::Hybrid(hybrid_recipient);
                     recipients.push(recipient);
                 } else {
                     recipients.push(WildcardRecipient::X25519(
@@ -152,7 +147,7 @@ pub async fn decrypt_text(
                 .expose_secret()
                 .starts_with("AGE-SECRET-KEY-PQ-")
             {
-                WildcardIdentity::Hybrid(HybridIdentity::from_string(key_content)?)
+                WildcardIdentity::Hybrid(pq::Identity::from_str(key_content.expose_secret())?)
             } else {
                 WildcardIdentity::X25519(
                     key_content
@@ -187,17 +182,13 @@ pub async fn encrypt_file(
                     .map(|key| vault.get_key(key).unwrap().contents.public.clone())
                     .collect::<Vec<String>>()
             })?;
-            let should_encrypt_pq = key_contents.iter().all(|key| key.starts_with("age1pq"));
             let mut recipients: Vec<WildcardRecipient> = Vec::with_capacity(key_contents.len());
             for key in key_contents {
                 if key.starts_with("age1pq") {
-                    let hybrid_recipient = HybridRecipient::from_string(&key)
-                        .map_err(|e| format!("invalid key: {}", e.to_string()))?;
-                    let recipient = if should_encrypt_pq {
-                        WildcardRecipient::Hybrid(hybrid_recipient)
-                    } else {
-                        WildcardRecipient::X25519(hybrid_recipient.to_x25519())
-                    };
+                    let recipient = WildcardRecipient::Hybrid(
+                        pq::Recipient::from_str(&key)
+                            .map_err(|e| format!("invalid key: {}", e.to_string()))?,
+                    );
                     recipients.push(recipient);
                 } else {
                     recipients.push(WildcardRecipient::X25519(
@@ -296,7 +287,7 @@ pub async fn decrypt_file(
                 .expose_secret()
                 .starts_with("AGE-SECRET-KEY-PQ-")
             {
-                WildcardIdentity::Hybrid(HybridIdentity::from_string(key_content)?)
+                WildcardIdentity::Hybrid(pq::Identity::from_str(key_content.expose_secret())?)
             } else {
                 WildcardIdentity::X25519(
                     key_content
@@ -397,13 +388,6 @@ pub async fn generate_keypair(
     })??;
     let _ = state.save_vault().await?;
     Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn downgrade_hybrid_public_key(public_key: String) -> Result<String, String> {
-    let recipient = HybridRecipient::from_string(&public_key)?.to_x25519();
-    Ok(recipient.to_string())
 }
 
 #[tauri::command]

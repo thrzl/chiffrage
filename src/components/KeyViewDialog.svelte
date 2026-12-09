@@ -2,6 +2,8 @@
     import * as Dialog from "$lib/components/ui/dialog/index";
     import Confirm from "./Confirm.svelte";
     import Button from "$lib/components/ui/button/button.svelte";
+    import * as Alert from "$lib/components/ui/alert/index";
+    import { openUrl } from '@tauri-apps/plugin-opener';
     import {
         CopyIcon,
         LockIcon,
@@ -18,11 +20,7 @@
     import Spinner from "$lib/components/ui/spinner/spinner.svelte";
     import { save } from "@tauri-apps/plugin-dialog";
     import { revealItemInDir } from "@tauri-apps/plugin-opener";
-    import {
-        commands,
-        type KeyExportMode,
-        type KeyMetadata,
-    } from "$lib/bindings";
+    import { commands, type KeyMetadata } from "$lib/bindings";
     import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
     import Label from "$lib/components/ui/label/label.svelte";
     import { onMount, tick } from "svelte";
@@ -43,30 +41,14 @@
         key && key.contents.public.startsWith("age1pq"),
     );
     let publicKeyContent = $derived(key?.contents.public);
-    let isShowingDowngradedKey = $derived(
-        publicKeyContent !== key?.contents.public,
-    );
-    let keyExportFormat: KeyExportMode = $derived(
-        isPostQuantum ? "PostQuantum" : "X25519",
-    );
+    document.addEventListener('click', (e: PointerEvent) => {
+      const anchor = (e.target as HTMLElement).closest('a');
+      if (anchor && anchor.href.startsWith('http') && anchor.target === '_blank') {
+        e.preventDefault();
+        openUrl(anchor.href);
+      }
+    });
 
-    async function toggleHybridKeyContent() {
-        if (isShowingDowngradedKey) {
-            publicKeyContent = key?.contents.public;
-            console.log("showing upgraded key");
-            return;
-        }
-        console.log("going to show downgraded key");
-        let downgradedKey = await commands.downgradeHybridPublicKey(
-            key?.contents.public || "",
-        );
-        if (downgradedKey.status === "error") {
-            return toast.error("failed to show downgraded key", {
-                description: downgradedKey.error,
-            });
-        }
-        publicKeyContent = downgradedKey.data;
-    }
 
     async function deleteKey() {
         if (!key) return;
@@ -101,11 +83,7 @@
             exportingKey = false;
             return;
         }
-        let res = await commands.exportKey(
-            key.id,
-            destination,
-            keyExportFormat,
-        );
+        let res = await commands.exportKey(key.id, destination);
         exportingKey = false;
         if (res.status === "ok") {
             toast.success("key exported successfully");
@@ -139,20 +117,23 @@
         <Dialog.Content class="sm:max-w-106.25">
             <Dialog.Header>
                 <Dialog.Description>key details</Dialog.Description>
-                <Dialog.Title class="font-bold"
-                    >{key?.name}
+                <Dialog.Title class="font-bold">
+                    {key?.name}
                     {#if isPrivateKey}<Badge
                             class="bg-blue-500 text-white dark:bg-blue-600 ml-1"
-                            ><SquareAsteriskIcon />private</Badge
-                        >{/if}
-                    {#if isPostQuantum && !isShowingDowngradedKey}<Badge
+                        >
+                            <SquareAsteriskIcon />private
+                        </Badge>{/if}
+                    {#if isPostQuantum}<Badge
                             class="bg-green-500 text-white dark:bg-green-600 ml-1"
-                            ><AtomIcon />quantum-resistant</Badge
-                        >{:else}<Badge
+                        >
+                            <AtomIcon />quantum-resistant
+                        </Badge>{:else}<Badge
                             class="bg-red-500 text-white dark:bg-red-600 ml-1"
-                            ><TriangleAlertIcon />quantum-vulnerable</Badge
-                        >{/if}</Dialog.Title
-                >
+                        >
+                            <TriangleAlertIcon />quantum-vulnerable
+                        </Badge>{/if}
+                </Dialog.Title>
             </Dialog.Header>
             <div class="flex flex-col gap-2">
                 <Label for="public-key">public key</Label>
@@ -174,18 +155,17 @@
                                 );
                                 toast.success("copied!");
                             }}
-                            class="h-full"><CopyIcon /></Button
+                            class="h-full"
                         >
+                            <CopyIcon />
+                        </Button>
                     </InputGroup.Addon>
                 </InputGroup.Root>
-                {#if isPostQuantum}
-                    <Button variant="outline" onclick={toggleHybridKeyContent}
-                        >show {#if !isShowingDowngradedKey}
-                            x25519
-                        {:else}
-                            hybrid
-                        {/if} key</Button
-                    >{/if}
+                <Alert.Root variant="destructive">
+                    <TriangleAlertIcon />
+                    <Alert.Title>x25519 keys are insecure</Alert.Title>
+                    <Alert.Description>x25519 keys should not be considered secure in the long-term. please use a post-quantum key in place of this one. you can read more <a href="https://age-encryption.org/pq-warning" target="_blank" style="text-decoration: underline">here (age-encryption.org)</a></Alert.Description>
+                </Alert.Root>
                 <section id="actions" class="mt-4">
                     <Label class="mb-2" for="actions">key actions</Label>
                     <div class="flex flex-row gap-2">
@@ -193,14 +173,16 @@
                             class="grow"
                             onclick={() =>
                                 (window.location.href = `/encrypt?keys=${key?.id}`)}
-                            ><LockIcon /> encrypt</Button
                         >
+                            <LockIcon /> encrypt
+                        </Button>
                         {#if isPrivateKey}<Button
                                 class="grow"
                                 onclick={() =>
                                     (window.location.href = `/decrypt?key=${key?.id}`)}
-                                ><LockOpenIcon />decrypt</Button
-                            >{/if}
+                            >
+                                <LockOpenIcon />decrypt
+                            </Button>{/if}
                     </div>
                 </section>
                 <section id="manage-key">
@@ -218,9 +200,10 @@
                                             await exportKey("private"),
                                     })}
                                 disabled={exportingKey}
-                                >{#if exportingKey}<Spinner /> exporting key...{:else}<FolderUpIcon
-                                    /> export private{/if}</Button
-                            >{/if}
+                            >
+                                {#if exportingKey}<Spinner /> exporting key...{:else}<FolderUpIcon
+                                    /> export private{/if}
+                            </Button>{/if}
                         <Button
                             class="grow"
                             onclick={() =>
@@ -231,8 +214,9 @@
                                     onaccept: deleteKey,
                                 })}
                             variant={"destructive"}
-                            ><TrashIcon /> delete key</Button
                         >
+                            <TrashIcon /> delete key
+                        </Button>
                     </div>
                 </section>
             </div>

@@ -79,7 +79,7 @@
     let keyMap = $derived(Object.fromEntries(keys.map(key => ([key.id, key]))));
     let allKeysArePQ = $derived(keys.every(key => key.contents.public.startsWith("age1pq")));
 
-  let alert: { title: string; description: string } | undefined = $derived.by(
+  let alert: { title: string; description: string; evil?: boolean } | undefined = $derived.by(
       () => {
           if (encryptMethod === "key" && !(chosenKeys.length === 0 || chosenKeys.some(id => keyMap[id].key_type === "Private"))) {
              // if there are no private keys included as recipients, the file won't be recoverable
@@ -93,11 +93,12 @@
                       `${feedback.warning ? feedback.warning.toLocaleLowerCase() + " " : ""}${feedback.suggestions[0].toLocaleLowerCase()}` ||
                       "this password is not very secure.",
               };
-          } else if (chosenKeys.some(key => keyMap[key].contents.public.match(/age1(?!.*1)/)) && chosenKeys.some(key => keyMap[key].contents.public.startsWith("age1pq"))) {
-            // if there are both x25519 and ML-KEM768X25519 keys chosen
+          } else if (chosenKeys.some(key => keyMap[key].contents.public.match(/age1(?!pq)/))) {
+            // if there are x25519 keys chosen
             return {
-              title: "both post-quantum and standard keys chosen",
-              description: "when encrypting to both standard and post-quantum (PQ) keys in a single operation, PQ keys will be downgraded to x25519 for compatibility."
+              title: "quantum-vulnerable key selected",
+              description: "standard x25519 keys are not considered to be secure in the long term. please avoid encrypting to them whenever possible, and re-encrypt what you can.",
+              variant: "destructive"
             }
           }
       },
