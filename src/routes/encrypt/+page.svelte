@@ -79,6 +79,9 @@
     let keyMap = $derived(Object.fromEntries(keys.map(key => ([key.id, key]))));
     let allKeysArePQ = $derived(keys.every(key => key.contents.public.startsWith("age1pq")));
 
+    let pqKeySelected = $derived(chosenKeys.some(key => keyMap[key].contents.public.startsWith("age1pq")));
+    let allSelectedKeysArePQ = $derived(allKeysArePQ || chosenKeys.every(key => keyMap[key].contents.public.startsWith("age1pq")));
+
   let alert: { title: string; description: string; evil?: boolean } | undefined = $derived.by(
       () => {
           if (encryptMethod === "key" && !(chosenKeys.length === 0 || chosenKeys.some(id => keyMap[id].key_type === "Private"))) {
@@ -95,9 +98,18 @@
               };
           } else if (chosenKeys.some(key => keyMap[key].contents.public.match(/age1(?!pq)/))) {
             // if there are x25519 keys chosen
+            if (pqKeySelected) {
+              // there are ALSO pq keys chosen
+              return {
+                title: "cannot encrypt to both post-quantum and quantum-vulnerable keys",
+                description: "legacy x25519 keys cannot be encrypted to alongside post-quantum keys, as it defeats its quantum-safe properties.",
+                variant: "destructive"
+              }
+            }
+            // otherwise, still complain
             return {
               title: "quantum-vulnerable key selected",
-              description: "standard x25519 keys are not considered to be secure in the long term. please avoid encrypting to them whenever possible, and re-encrypt what you can.",
+              description: "legacy x25519 keys are not considered to be secure in the long term. please avoid encrypting to them whenever possible, and re-encrypt what you can.",
               variant: "destructive"
             }
           }
@@ -194,7 +206,7 @@
         <SlideAlert bind:alert />
         <Button
             onclick={encryptFile}
-            disabled={(encryptMethod === "key" ? chosenKeys.length  : password.length) === 0 || !files || (progress && progress.read_bytes !== progress.total_bytes)}
+            disabled={(encryptMethod === "key" ? chosenKeys.length  : password.length) === 0 || !files || (progress && progress.read_bytes !== progress.total_bytes) || (pqKeySelected && !allSelectedKeysArePQ)}
             class="w-full rounded-b-none truncate">{#if progress && progress.read_bytes !== progress.total_bytes}<Spinner/> encrypting {progress.current_file}
                 {:else}encrypt{/if}</Button
         >
