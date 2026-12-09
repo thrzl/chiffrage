@@ -5,7 +5,7 @@
     import { animate } from "motion/mini";
     import type { HTMLAttributes } from "svelte/elements";
 
-    type AlertMsg = { title: string; description?: string, variant?: string } | undefined;
+    type AlertMsg = { title: string; description?: string, variant?: "destructive" | "default" | undefined } | undefined;
     let {
         alert = $bindable(),
         icon: Icon = TriangleAlertIcon,
